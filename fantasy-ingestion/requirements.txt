@@ -1,0 +1,15 @@
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+nflreadpy==0.1.0
+polars==1.9.0
+pandas==2.2.2
+SQLAlchemy==2.0.35
+pyodbc==5.1.0
+pydantic-settings==2.5.2
+APScheduler==3.10.4
+python-dotenv==1.0.1
+jupyter==1.1.1
+notebook==7.6.2
+scikit-learn==1.5.2
+joblib==1.4.2
+matplotlib==3.9.2

@@ -1,0 +1,82 @@
+/* ============================================================
+   Design tokens — "War Room" theme
+
+   Color:
+     --bg          #0F1512   near-black, cool green undertone (night turf)
+     --panel       #172019   raised surface for cards/tables
+     --panel-alt   #1D2721   zebra-stripe / hover surface
+     --border      #2A362E   hairline dividers
+     --text        #E8ECE6   primary text, soft off-white
+     --text-dim    #8FA096   secondary/label text
+     --accent      #5FBE6E   turf green — primary interactive/positive
+     --accent-dim  #3D7A48   muted variant for borders/backgrounds
+     --warn        #E0A458   amber — injury flags, byes, warnings
+
+   Type:
+     --font-display  Barlow Condensed — scoreboard-style headers
+     --font-body     Inter — body copy, labels
+     --font-mono     IBM Plex Mono — stat numbers (tabular figures)
+
+   Position tag colors (signature element):
+     QB  #E0A458 (amber)   RB #5FBE6E (green)
+     WR  #63A0E0 (blue)    TE #C77DD1 (violet)
+     K   #8FA096 (grey)    DEF #E0725C (rust)
+   ============================================================ */
+
+:root {
+  --bg: #0f1512;
+  --panel: #172019;
+  --panel-alt: #1d2721;
+  --border: #2a362e;
+  --text: #e8ece6;
+  --text-dim: #8fa096;
+  --accent: #5fbe6e;
+  --accent-dim: #3d7a48;
+  --warn: #e0a458;
+
+  --pos-qb: #e0a458;
+  --pos-rb: #5fbe6e;
+  --pos-wr: #63a0e0;
+  --pos-te: #c77dd1;
+  --pos-k: #8fa096;
+  --pos-def: #e0725c;
+
+  --font-display: "Barlow Condensed", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+button {
+  font-family: inherit;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

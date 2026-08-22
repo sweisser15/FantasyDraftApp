@@ -1,0 +1,28 @@
+services:
+  # ASP.NET Web API — serves projections/players to the React client
+  api:
+    build:
+      context: ./FantasyFootball.Api
+    ports:
+      - "5080:8080"
+    environment:
+      # host.docker.internal lets the container reach SQL Server running
+      # on your Windows machine (outside Docker), since you set that up separately.
+      - ConnectionStrings__Default=Server=host.docker.internal,1433;Database=DraftApp;User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True;
+    restart: unless-stopped
+
+  # FastAPI ingestion service — populates SQL Server from Sleeper + nflverse
+  ingestion:
+    build:
+      context: ./fantasy-ingestion
+    ports:
+      - "8000:8000"
+    environment:
+      - DB_SERVER=host.docker.internal,1433
+      - DB_NAME=DraftApp
+      - DB_USER=sa
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_DRIVER=ODBC Driver 18 for SQL Server
+      - BACKFILL_SEASONS=${BACKFILL_SEASONS:-2023,2024,2025,2026}
+      - ENABLE_SCHEDULER=${ENABLE_SCHEDULER:-true}
+    restart: unless-stopped

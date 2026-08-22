@@ -1,0 +1,33 @@
+# Secrets — never commit these
+.env
+**/.env
+
+# .NET (FantasyFootball.Api)
+FantasyFootball.Api/bin/
+FantasyFootball.Api/obj/
+**/bin/
+**/obj/
+*.user
+.vs/
+
+# Python (fantasy-ingestion)
+fantasy-ingestion/.venv/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Node / React (client)
+client/node_modules/
+client/dist/
+**/node_modules/
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
