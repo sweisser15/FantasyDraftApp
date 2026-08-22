@@ -19,3 +19,24 @@ export interface Player {
   team: string | null;
   status: string | null;
 }
+
+// Matches GET /api/projections/draft-rankings
+export interface DraftRanking {
+  modelRank: number;
+  playerId: string;
+  fullName: string;
+  position: Position;
+  team: string | null;
+  projectedPoints: number;
+  expertConsensusRank: number | null;
+  valueVsECR: number | null;
+}
+
+// Matches GET /api/projections/draft-rankings/models
+export interface DraftModel {
+  modelId: number;
+  modelName: string;
+  modelVersion: string;
+  trainedAt: string;
+  notes: string | null;
+}

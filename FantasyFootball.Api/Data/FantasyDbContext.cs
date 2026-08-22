@@ -11,6 +11,7 @@ public class FantasyDbContext : DbContext
     public DbSet<WeeklyStat> WeeklyStats => Set<WeeklyStat>();
     public DbSet<MLModel> MLModels => Set<MLModel>();
     public DbSet<PlayerProjection> PlayerProjections => Set<PlayerProjection>();
+    public DbSet<PlayerADPSnapshot> PlayerADPSnapshots => Set<PlayerADPSnapshot>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -18,7 +19,11 @@ public class FantasyDbContext : DbContext
         modelBuilder.Entity<Player>().ToTable("Players");
         modelBuilder.Entity<WeeklyStat>().ToTable("WeeklyStats");
         modelBuilder.Entity<MLModel>().ToTable("MLModels");
+        modelBuilder.Entity<MLModel>().HasKey(m => m.ModelId);
         modelBuilder.Entity<PlayerProjection>().ToTable("PlayerProjections");
+        modelBuilder.Entity<PlayerProjection>().HasKey(p => p.ProjectionId);
+        modelBuilder.Entity<PlayerADPSnapshot>().ToTable("PlayerADPSnapshot");
+        modelBuilder.Entity<PlayerADPSnapshot>().HasKey(a => a.AdpSnapshotId);
 
         modelBuilder.Entity<WeeklyStat>()
             .HasIndex(w => new { w.PlayerId, w.Season, w.Week })
