@@ -26,6 +26,13 @@ class Settings(BaseSettings):
         # password contains an "@" character, which without encoding gets
         # misread as "end of credentials, start of host" a character early,
         # corrupting the server name entirely.
+        #
+        # "Connection Timeout=30" — default ODBC login timeout is quite
+        # short (a handful of seconds), which is too aggressive when SQL
+        # Server is briefly busy/slow to respond (e.g. right after other
+        # apps like the ASP.NET API or Jupyter are also querying it).
+        # Widened to 30 seconds so a transient slow response doesn't fail
+        # the connection outright.
         user = quote_plus(self.db_user)
         password = quote_plus(self.db_password)
         driver = quote_plus(self.db_driver)
@@ -34,6 +41,7 @@ class Settings(BaseSettings):
             f"@{self.db_server}/{self.db_name}"
             f"?driver={driver}"
             f"&TrustServerCertificate=yes"
+            f"&Connection+Timeout=30"
         )
 
 

@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
-import type { PlayerProjection, DraftRanking, DraftModel, Position } from "./types";
-import { getProjections, getDraftRankings, getDraftModels } from "./api/client";
+import { useEffect, useMemo, useState } from "react";
+import type { PlayerProjection, DraftRanking, DraftModel, ModelHistoryRow, PlayerTierRow, Position } from "./types";
+import { getProjections, getDraftRankings, getDraftModels, getModelHistory, getTiers } from "./api/client";
 import { WeekSelector } from "./components/WeekSelector";
 import { ProjectionsTable } from "./components/ProjectionsTable";
 import { DraftRankingsTable } from "./components/DraftRankingsTable";
+import { ModelHistoryTable } from "./components/ModelHistoryTable";
+import { TiersChart } from "./components/TiersChart";
 
-type View = "weekly" | "draft";
+type View = "weekly" | "draft" | "tiers";
 
 export default function App() {
   const [view, setView] = useState<View>("draft");
@@ -16,15 +18,26 @@ export default function App() {
   const [position, setPosition] = useState<Position | "">("");
   const [projections, setProjections] = useState<PlayerProjection[]>([]);
 
-  // Draft rankings state
+  // Shared state across Draft Rankings + Tiers (same underlying model/season/position context)
   const [draftSeason, setDraftSeason] = useState(2026);
   const [draftPosition, setDraftPosition] = useState<Position | "">("");
   const [models, setModels] = useState<DraftModel[]>([]);
   const [draftModelId, setDraftModelId] = useState<number | null>(null);
   const [rankings, setRankings] = useState<DraftRanking[]>([]);
+  const [history, setHistory] = useState<ModelHistoryRow[]>([]);
+  const [tiers, setTiers] = useState<PlayerTierRow[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Whether the selected season has historical (predicted-vs-actual) data —
+  // if so, that's what Draft Rankings shows; otherwise it's the live
+  // projection year. No separate tab needed for this — the Season field
+  // itself drives which view shows.
+  const seasonsWithHistory = useMemo(() => new Set(history.map((r) => r.targetSeason)), [history]);
+  const isHistoricalSeason = seasonsWithHistory.has(draftSeason);
+
+  const usesDraftControls = view === "draft" || view === "tiers";
 
   // Weekly projections fetch
   useEffect(() => {
@@ -49,14 +62,12 @@ export default function App() {
     };
   }, [view, season, week, position]);
 
-  // Fetch the list of available models whenever the draft season changes.
-  // Defaults selection to the most recently trained one (backend returns
-  // them ordered newest-first).
+  // Fetch the list of available models once when entering draft/tiers views.
   useEffect(() => {
-    if (view !== "draft") return;
+    if (!usesDraftControls) return;
     let cancelled = false;
 
-    getDraftModels(draftSeason)
+    getDraftModels()
       .then((data) => {
         if (cancelled) return;
         setModels(data);
@@ -73,12 +84,32 @@ export default function App() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, draftSeason]);
+  }, [usesDraftControls]);
 
-  // Draft rankings fetch — waits until a model is actually selected, so we
-  // don't flash "latest" results before the dropdown's real value settles.
+  // Fetch the selected model's full history (covers every past season) —
+  // used both to decide Draft Rankings' current-vs-historical view, and
+  // fetched regardless so switching to Draft Rankings later is instant.
   useEffect(() => {
-    if (view !== "draft" || draftModelId === null) return;
+    if (!usesDraftControls || draftModelId === null) return;
+    let cancelled = false;
+
+    getModelHistory(draftModelId, draftPosition || undefined)
+      .then((data) => {
+        if (!cancelled) setHistory(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [usesDraftControls, draftModelId, draftPosition]);
+
+  // Draft rankings fetch — only needed on the Draft Rankings tab, and only
+  // when the selected season has no historical data (i.e. it's the live year).
+  useEffect(() => {
+    if (view !== "draft" || draftModelId === null || isHistoricalSeason) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -97,7 +128,41 @@ export default function App() {
     return () => {
       cancelled = true;
     };
+  }, [view, draftSeason, draftPosition, draftModelId, isHistoricalSeason]);
+
+  // Tiers fetch
+  useEffect(() => {
+    if (view !== "tiers" || draftModelId === null) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    getTiers({ season: draftSeason, position: draftPosition || undefined, modelId: draftModelId })
+      .then((data) => {
+        if (!cancelled) setTiers(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [view, draftSeason, draftPosition, draftModelId]);
+
+  const historyForSelectedSeason = history.filter((r) => r.targetSeason === draftSeason);
+
+  const title =
+    view === "tiers"
+      ? "Draft Tiers"
+      : view === "draft"
+      ? isHistoricalSeason
+        ? "Historical Accuracy"
+        : "Draft Rankings"
+      : "Player Projections";
 
   return (
     <div style={{ maxWidth: 900, margin: "0 auto", padding: "40px 24px" }}>
@@ -123,7 +188,7 @@ export default function App() {
             letterSpacing: "0.01em",
           }}
         >
-          {view === "draft" ? "Draft Rankings" : "Player Projections"}
+          {title}
         </h1>
       </header>
 
@@ -131,17 +196,22 @@ export default function App() {
         <TabButton active={view === "draft"} onClick={() => setView("draft")}>
           Draft Rankings
         </TabButton>
+        <TabButton active={view === "tiers"} onClick={() => setView("tiers")}>
+          Tiers
+        </TabButton>
         <TabButton active={view === "weekly"} onClick={() => setView("weekly")}>
           Weekly Projections
         </TabButton>
       </div>
 
-      {view === "draft" ? (
+      {usesDraftControls ? (
         <DraftControls
           season={draftSeason}
           position={draftPosition}
           models={models}
           selectedModelId={draftModelId}
+          seasonsWithHistory={seasonsWithHistory}
+          showHistoricalHint={view === "draft"}
           onSeasonChange={setDraftSeason}
           onPositionChange={setDraftPosition}
           onModelChange={setDraftModelId}
@@ -179,8 +249,14 @@ export default function App() {
         </div>
       ) : (
         !error &&
-        (view === "draft" ? (
-          <DraftRankingsTable rankings={rankings} />
+        (view === "tiers" ? (
+          <TiersChart tiers={tiers} />
+        ) : view === "draft" ? (
+          isHistoricalSeason ? (
+            <ModelHistoryTable rows={historyForSelectedSeason} />
+          ) : (
+            <DraftRankingsTable rankings={rankings} />
+          )
         ) : (
           <ProjectionsTable projections={projections} />
         ))
@@ -225,6 +301,8 @@ function DraftControls({
   position,
   models,
   selectedModelId,
+  seasonsWithHistory,
+  showHistoricalHint,
   onSeasonChange,
   onPositionChange,
   onModelChange,
@@ -233,6 +311,8 @@ function DraftControls({
   position: Position | "";
   models: DraftModel[];
   selectedModelId: number | null;
+  seasonsWithHistory: Set<number>;
+  showHistoricalHint: boolean;
   onSeasonChange: (season: number) => void;
   onPositionChange: (position: Position | "") => void;
   onModelChange: (modelId: number) => void;
@@ -259,6 +339,9 @@ function DraftControls({
     width: 90,
   };
 
+  const isHistorical = seasonsWithHistory.has(season);
+  const sortedHistoricalSeasons = Array.from(seasonsWithHistory).sort((a, b) => b - a);
+
   return (
     <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 20, flexWrap: "wrap" }}>
       <label style={labelStyle}>
@@ -267,8 +350,17 @@ function DraftControls({
           type="number"
           value={season}
           onChange={(e) => onSeasonChange(Number(e.target.value))}
-          style={inputStyle}
+          style={{
+            ...inputStyle,
+            borderColor: showHistoricalHint && isHistorical ? "var(--warn)" : "var(--border)",
+          }}
+          list="draft-seasons-with-history"
         />
+        <datalist id="draft-seasons-with-history">
+          {sortedHistoricalSeasons.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
       </label>
 
       <label style={labelStyle}>
@@ -303,6 +395,21 @@ function DraftControls({
           ))}
         </select>
       </label>
+
+      {showHistoricalHint && isHistorical && (
+        <span
+          style={{
+            fontSize: 12,
+            color: "var(--warn)",
+            border: "1px solid var(--warn)",
+            borderRadius: 4,
+            padding: "4px 10px",
+            fontFamily: "var(--font-body)",
+          }}
+        >
+          Showing historical accuracy for {season}
+        </span>
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { PlayerProjection, Player, Position, DraftRanking, DraftModel } from "../types";
+import type { PlayerProjection, Player, Position, DraftRanking, DraftModel, ModelHistoryRow, PlayerTierRow } from "../types";
 
 // In dev, Vite's proxy (see vite.config.ts) forwards this to the ASP.NET API.
 // In production, set VITE_API_BASE_URL to the deployed API's origin.
@@ -50,6 +50,25 @@ export function getDraftRankings({ season, position, modelId }: GetDraftRankings
   return getJson<DraftRanking[]>(`/api/projections/draft-rankings?${params.toString()}`);
 }
 
-export function getDraftModels(season: number): Promise<DraftModel[]> {
-  return getJson<DraftModel[]>(`/api/projections/draft-rankings/models?season=${season}`);
+export function getDraftModels(): Promise<DraftModel[]> {
+  return getJson<DraftModel[]>("/api/projections/draft-rankings/models");
+}
+
+export function getModelHistory(modelId: number, position?: Position): Promise<ModelHistoryRow[]> {
+  const params = new URLSearchParams({ modelId: String(modelId) });
+  if (position) params.set("position", position);
+  return getJson<ModelHistoryRow[]>(`/api/projections/draft-rankings/history?${params.toString()}`);
+}
+
+export interface GetTiersParams {
+  season: number;
+  position?: Position;
+  modelId?: number;
+}
+
+export function getTiers({ season, position, modelId }: GetTiersParams): Promise<PlayerTierRow[]> {
+  const params = new URLSearchParams({ season: String(season) });
+  if (position) params.set("position", position);
+  if (modelId) params.set("modelId", String(modelId));
+  return getJson<PlayerTierRow[]>(`/api/projections/tiers?${params.toString()}`);
 }

@@ -40,20 +40,15 @@ public class ProjectionsController : ControllerBase
         return Ok(results);
     }
 
-    // GET /api/projections/draft-rankings/models?season=2026
-    // Lists every trained model that has season-long (Week=0) projections
-    // for this season, most recent first — powers the model-selector dropdown.
+    // GET /api/projections/draft-rankings/models
+    // Lists every trained model, most recent first — powers the model-selector
+    // dropdown. Not season-scoped: with one model at a time per notebook run,
+    // a model's data can span both current-year projections and many years
+    // of historical predictions, so filtering by a single season doesn't fit.
     [HttpGet("draft-rankings/models")]
-    public async Task<IActionResult> GetAvailableModels(int season)
+    public async Task<IActionResult> GetAvailableModels()
     {
-        var modelIds = await _db.PlayerProjections
-            .Where(p => p.Season == season && p.Week == 0)
-            .Select(p => p.ModelId)
-            .Distinct()
-            .ToListAsync();
-
         var models = await _db.MLModels
-            .Where(m => modelIds.Contains(m.ModelId))
             .OrderByDescending(m => m.ModelId)
             .Select(m => new
             {
@@ -139,5 +134,89 @@ public class ProjectionsController : ControllerBase
         });
 
         return Ok(results);
+    }
+
+    // GET /api/projections/draft-rankings/history?modelId=4&position=RB
+    // Retrospective accuracy: how this model's predictions compared to
+    // actual outcomes across every past season it's been evaluated against
+    // (see the notebook's Step 7). Grouped by TargetSeason so the frontend
+    // can show one section per historical season.
+    [HttpGet("draft-rankings/history")]
+    public async Task<IActionResult> GetModelHistory(int modelId, string? position = null)
+    {
+        var query = _db.ModelHistoricalPredictions
+            .Include(h => h.Player)
+            .Where(h => h.ModelId == modelId);
+
+        if (!string.IsNullOrEmpty(position))
+            query = query.Where(h => h.Position == position);
+
+        var rows = await query
+            .OrderBy(h => h.TargetSeason)
+            .ThenBy(h => h.PredictedPositionalRank)
+            .Select(h => new
+            {
+                h.PlayerId,
+                h.Player.FullName,
+                h.Position,
+                h.InputSeason,
+                h.TargetSeason,
+                h.PredictedPoints,
+                h.PredictedPositionalRank,
+                h.ActualPoints,
+                h.ActualPositionalRank,
+                h.RankDifference,
+                h.IsSuccess,
+                h.WasInTrainingSet
+            })
+            .ToListAsync();
+
+        return Ok(rows);
+    }
+
+    // GET /api/projections/tiers?season=2026&position=RB&modelId=4
+    // Tier assignments from the tier_clustering notebook. If modelId is
+    // omitted, falls back to the most recently trained model — same
+    // pattern as GetDraftRankings.
+    [HttpGet("tiers")]
+    public async Task<IActionResult> GetTiers(int season, string? position = null, int? modelId = null)
+    {
+        var targetModelId = modelId;
+        if (targetModelId is null)
+        {
+            targetModelId = await _db.PlayerTiers
+                .Where(t => t.Season == season)
+                .OrderByDescending(t => t.ModelId)
+                .Select(t => (int?)t.ModelId)
+                .FirstOrDefaultAsync();
+        }
+
+        if (targetModelId is null)
+            return Ok(Array.Empty<object>());
+
+        var query = _db.PlayerTiers
+            .Include(t => t.Player)
+            .Where(t => t.Season == season && t.ModelId == targetModelId);
+
+        if (!string.IsNullOrEmpty(position))
+            query = query.Where(t => t.Position == position);
+
+        var rows = await query
+            .OrderBy(t => t.Position)
+            .ThenBy(t => t.PositionalRank)
+            .Select(t => new
+            {
+                t.PlayerId,
+                t.Player.FullName,
+                t.Player.Team,
+                t.Position,
+                t.ProjectedPoints,
+                t.PositionalRank,
+                t.Tier,
+                t.GapToNext
+            })
+            .ToListAsync();
+
+        return Ok(rows);
     }
 }

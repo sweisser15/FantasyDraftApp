@@ -40,3 +40,31 @@ export interface DraftModel {
   trainedAt: string;
   notes: string | null;
 }
+
+// Matches GET /api/projections/draft-rankings/history
+export interface ModelHistoryRow {
+  playerId: string;
+  fullName: string;
+  position: Position;
+  inputSeason: number;
+  targetSeason: number;
+  predictedPoints: number;
+  predictedPositionalRank: number;
+  actualPoints: number | null;
+  actualPositionalRank: number | null;
+  rankDifference: number | null;
+  isSuccess: boolean | null;
+  wasInTrainingSet: boolean;
+}
+
+// Matches GET /api/projections/tiers
+export interface PlayerTierRow {
+  playerId: string;
+  fullName: string;
+  team: string | null;
+  position: Position;
+  projectedPoints: number;
+  positionalRank: number;
+  tier: number;
+  gapToNext: number | null;
+}
